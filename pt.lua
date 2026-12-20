@@ -1,19 +1,28 @@
 do
-  ply = game.Players
+  if not game:IsLoaded() then game.Loaded:Wait() end
+  ply = game:GetService("Players")
   plr = ply.LocalPlayer
-  Root = plr.Character.HumanoidRootPart
+  if not plr then error("[PT Hub] LocalPlayer chưa sẵn sàng; hãy chạy sau khi vào game.") end
+  local character = plr.Character or plr.CharacterAdded:Wait()
+  Root = character:WaitForChild("HumanoidRootPart", 60)
+  if not Root then error("[PT Hub] Không tìm thấy HumanoidRootPart sau 60 giây.") end
   replicated = game:GetService("ReplicatedStorage")
-  Lv = game.Players.LocalPlayer.Data.Level.Value
+  local data = plr:WaitForChild("Data", 60)
+  local level = data and data:WaitForChild("Level", 30)
+  if not level then error("[PT Hub] Không tìm thấy Data.Level; hãy kiểm tra đã vào Blox Fruits.") end
+  Lv = level.Value
   TeleportService = game:GetService("TeleportService")
   TW = game:GetService("TweenService")
   Lighting = game:GetService("Lighting")
-  Enemies = workspace.Enemies
+  Enemies = workspace:WaitForChild("Enemies", 60)
+  if not Enemies then error("[PT Hub] Không tìm thấy workspace.Enemies.") end
   vim1 = game:GetService("VirtualInputManager")
   vim2 = game:GetService("VirtualUser")
   TeamSelf = plr.Team
   RunSer = game:GetService("RunService")
   Stats = game:GetService("Stats")
-  Energy = plr.Character.Energy.Value
+  local energyValue = character:FindFirstChild("Energy") or character:WaitForChild("Energy", 10)
+  Energy = energyValue and energyValue.Value or 0
   BringConnections = {}
   BossList = {}
   MaterialList = {}
@@ -32,7 +41,11 @@ do
   _G.Seriality = false -- Do not retain a previous run's Fast Attack state.
 end
 
-repeat local start = plr.PlayerGui:WaitForChild("Main"):WaitForChild("Loading") and game:IsLoaded() wait() until start
+do
+  local playerGui = plr:WaitForChild("PlayerGui", 60)
+  local main = playerGui and playerGui:WaitForChild("Main", 60)
+  if not main then error("[PT Hub] Không tìm thấy PlayerGui.Main sau khi vào game.") end
+end
 World1 = game.PlaceId == 2753915549 or game.PlaceId == 85211729168715
 World2 = game.PlaceId == 4442272183 or game.PlaceId == 79091703265657
 World3 = game.PlaceId == 7449423635 or game.PlaceId == 100117331123089
@@ -57,9 +70,12 @@ local AllBoats = {"Beast Hunter","Lantern","Guardian","Grand Brigade","Dinghy","
 local mastery1 = {"Cookie Crafter"}
 local mastery2 = {"Reborn Skeleton"}
 local PosMsList = {["Pirate Millionaire"] = CFrame.new(-712.8272705078125, 98.5770492553711, 5711.9541015625),["Pistol Billionaire"] = CFrame.new(-723.4331665039062, 147.42906188964844, 5931.9931640625),["Dragon Crew Warrior"] = CFrame.new(7021.50439453125, 55.76270294189453, -730.1290893554688),["Dragon Crew Archer"] = CFrame.new(6625, 378, 244),["Female Islander"] = CFrame.new(4692.7939453125, 797.9766845703125, 858.8480224609375),["Venomous Assailant"] = CFrame.new(4902, 670, 39), ["Marine Commodore"] = CFrame.new(2401, 123, -7589),["Marine Rear Admiral"] = CFrame.new(3588, 229, -7085),["Fishman Raider"] = CFrame.new(-10941, 332, -8760),["Fishman Captain"] = CFrame.new(-11035, 332, -9087),["Forest Pirate"] = CFrame.new(-13446, 413, -7760),["Mythological Pirate"] = CFrame.new(-13510, 584, -6987),["Jungle Pirate"] = CFrame.new(-11778, 426, -10592),["Musketeer Pirate"] = CFrame.new(-13282, 496, -9565),["Reborn Skeleton"] = CFrame.new(-8764, 142, 5963),["Living Zombie"] = CFrame.new(-10227, 421, 6161),["Demonic Soul"] = CFrame.new(-9579, 6, 6194),["Posessed Mummy"] = CFrame.new(-9579, 6, 6194),["Peanut Scout"] = CFrame.new(-1993, 187, -10103),["Peanut President"] = CFrame.new(-2215, 159, -10474),["Ice Cream Chef"] = CFrame.new(-877, 118, -11032),["Ice Cream Commander"] = CFrame.new(-877, 118, -11032),["Cookie Crafter"] = CFrame.new(-2021, 38, -12028),["Cake Guard"] = CFrame.new(-2024, 38, -12026),["Baking Staff"] = CFrame.new(-1932, 38, -12848),["Head Baker"] = CFrame.new(-1932, 38, -12848),["Cocoa Warrior"] = CFrame.new(95, 73, -12309),["Chocolate Bar Battler"] = CFrame.new(647, 42, -12401),["Sweet Thief"] = CFrame.new(116, 36, -12478),["Candy Rebel"] = CFrame.new(47, 61, -12889),["Ghost"] = CFrame.new(5251, 5, 1111)}
+local remoteModules = replicated:WaitForChild("Modules", 60)
+local remoteNet = remoteModules and remoteModules:WaitForChild("Net", 30)
+if not remoteNet then error("[PT Hub] Không tìm thấy ReplicatedStorage.Modules.Net.") end
 local Remotes = {
-    RFJobsRemoteFunction = replicated.Modules.Net["RF/JobsRemoteFunction"], 
-    RFCraft = replicated:WaitForChild("Modules"):WaitForChild("Net"):WaitForChild("RF/Craft")
+    RFJobsRemoteFunction = remoteNet:FindFirstChild("RF/JobsRemoteFunction"),
+    RFCraft = remoteNet:FindFirstChild("RF/Craft"),
 }
 EquipWeapon = function(text)
   if not text then return end
@@ -1398,7 +1414,24 @@ QuestNeta = function()
     }
 end
 
-local Fluent = loadstring(game:HttpGet("https://github.com/StyearX/Fluent-modded/releases/download/1.5.1/FluentPro"))()
+-- The original release returned HTTP 404. This pinned community copy is a
+-- compatible Fluent-modded build; it is third-party code, not a verified release.
+local function loadFluent()
+    local url = "https://raw.githubusercontent.com/SIUUUCR/Hdh/ac0996711da627d362713b154b13641a8ebe43e4/dist/main.lua"
+    local ok, source = pcall(function() return game:HttpGet(url) end)
+    if not ok or type(source) ~= "string" or #source < 1000 then
+        error("[PT Hub] Không tải được thư viện giao diện: " .. tostring(source))
+    end
+    local chunk, compileError = loadstring(source)
+    if not chunk then error("[PT Hub] Không biên dịch được giao diện: " .. tostring(compileError)) end
+    local loaded, library = pcall(chunk)
+    if not loaded or type(library) ~= "table" or type(library.CreateWindow) ~= "function"
+        or type(library.RegisterCustomTheme) ~= "function" then
+        error("[PT Hub] Thư viện giao diện không tương thích: " .. tostring(library))
+    end
+    return library
+end
+local Fluent = loadFluent()
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -1851,7 +1884,7 @@ task.spawn(function()
     end
 end)
 
-local RFSubmarineWorkerSpeak = replicated.Modules.Net["RF/SubmarineWorkerSpeak"]
+local RFSubmarineWorkerSpeak = remoteNet:FindFirstChild("RF/SubmarineWorkerSpeak")
 WeaponDropdown = Tabs.Main:AddDropdown("Dropdown_Select_Weapon", {
     Title = "Select Weapon",
     Values = {"Melee","Sword","Blox Fruit","Gun"},
@@ -4281,8 +4314,8 @@ Tabs.Settings:AddToggle("Toggle_Auto_Hop_Server_with_time", {
     end
 })
 
-Spawn(function()
-    while Wait(1) do
+task.spawn(function()
+    while task.wait(1) do
         if _G.AutoHopServer then
             pcall(function()
                 if not _G.HopTimer then
@@ -4704,16 +4737,30 @@ local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local FishReplicated = ReplicatedStorage:WaitForChild("FishReplicated")
-local FishingRequest = FishReplicated:WaitForChild("FishingRequest")
-local Config = require(FishReplicated.FishingClient.Config)
-local GetWaterHeight = require(ReplicatedStorage.Util.GetWaterHeightAtLocation)
-local MaxDistance = Config.Rod.MaxLaunchDistance
+-- Fishing assets may not exist in every game build; do not block other tabs.
+local FishReplicated = ReplicatedStorage:FindFirstChild("FishReplicated")
+local FishingRequest = FishReplicated and FishReplicated:FindFirstChild("FishingRequest")
+local fishClient = FishReplicated and FishReplicated:FindFirstChild("FishingClient")
+local fishConfigModule = fishClient and fishClient:FindFirstChild("Config")
+local utilFolder = ReplicatedStorage:FindFirstChild("Util")
+local waterModule = utilFolder and utilFolder:FindFirstChild("GetWaterHeightAtLocation")
+local Config, GetWaterHeight
+if fishConfigModule then pcall(function() Config = require(fishConfigModule) end) end
+if waterModule then pcall(function() GetWaterHeight = require(waterModule) end) end
+local MaxDistance = Config and Config.Rod and Config.Rod.MaxLaunchDistance
+if not (FishingRequest and GetWaterHeight and MaxDistance) then
+    warn("[PT Hub] Fishing chưa sẵn sàng trong phiên này; các tab khác vẫn tiếp tục tải.")
+end
 
 task.spawn(function()
     while task.wait(0.5) do
         if _G.AutoFishing then
             pcall(function()
+                if not (FishingRequest and GetWaterHeight and MaxDistance) then
+                    warn("[PT Hub] Không thể Auto Fishing: thiếu dữ liệu câu cá.")
+                    _G.AutoFishing = false
+                    return
+                end
                 local Char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
                 local HRP = Char:FindFirstChild("HumanoidRootPart")
                 if not HRP then return end
@@ -4767,7 +4814,7 @@ end})
 local Players3 = game:GetService("Players")
 local LocalPlayer3 = Players3.LocalPlayer
 local ReplicatedStorage3 = game:GetService("ReplicatedStorage")
-local RFJobsRemoteFunction3 = ReplicatedStorage3.Modules.Net:WaitForChild("RF/JobsRemoteFunction")
+local RFJobsRemoteFunction3 = remoteNet:FindFirstChild("RF/JobsRemoteFunction")
 
 local function HasQuest3()
     local questGui = LocalPlayer3.PlayerGui:FindFirstChild("Quest") or LocalPlayer3.PlayerGui:FindFirstChild("QuestGui")
@@ -4854,7 +4901,7 @@ end})
 
 
 local ReplicatedStorage4 = game:GetService("ReplicatedStorage")
-local RFJobToolAbilities4 = ReplicatedStorage4.Modules.Net:WaitForChild("RF/JobToolAbilities")
+local RFJobToolAbilities4 = remoteNet:FindFirstChild("RF/JobToolAbilities")
 
 task.spawn(function()
     while task.wait(0.5) do
